@@ -2,7 +2,7 @@
 
 Минималистичная консольная читалка книг `.fb2` и `.fb2.zip` с синтезом речи через `speech-dispatcher` и встроенным файловым менеджером (в духе `mocp`, `mc` и `nano`).
 
-![Внешний вид readfb2](screenshots/screenshot.png)
+![Внешний вид readfb2](screenshots/preview.png)
 
 ## Возможности
 - Чтение `.fb2` и `.fb2.zip` без распаковки на диск.
