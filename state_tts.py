@@ -30,8 +30,10 @@ class StateManager:
     def _load(self) -> AppState:
         if not self.config_path.exists():
             return AppState()
+
         try:
             data = json.loads(self.config_path.read_text(encoding="utf-8"))
+
             last_dir = data.get("last_directory", str(Path.home()))
             if not Path(last_dir).is_dir():
                 last_dir = str(Path.home())
@@ -47,12 +49,14 @@ class StateManager:
 
     def save(self) -> None:
         self.config_path.parent.mkdir(parents=True, exist_ok=True)
+
         payload = {
             "last_book": self.state.last_book,
             "last_directory": self.state.last_directory,
             "positions": self.state.positions,
             "chars_per_sec": round(self.state.chars_per_sec, 2),
         }
+
         tmp_path = self.config_path.with_suffix(".tmp")
         tmp_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
         tmp_path.replace(self.config_path)
@@ -62,6 +66,7 @@ class StateManager:
 
     def update_book_progress(self, book_path: Path, paragraph_index: int) -> None:
         resolved = str(book_path.resolve())
+
         self.state.last_book = resolved
         self.state.positions[resolved] = paragraph_index
         self.state.last_directory = str(book_path.resolve().parent)
@@ -94,7 +99,8 @@ class ReadingTimer:
 
         if elapsed > 0.3:
             measured_cps = self._utterance_chars / elapsed
-            # Отсекаем явные выбросы (паузы/сбои), обновляем скользящим средним
+
+            # Отсекаем явные выбросы (паузы/сбои), обновляем скользящим средним.
             if 4.0 <= measured_cps <= 45.0:
                 self.chars_per_sec = self.chars_per_sec * 0.8 + measured_cps * 0.2
 
@@ -106,9 +112,11 @@ class ReadingTimer:
     def format_remaining(self, remaining_chars: int) -> str:
         if remaining_chars <= 0:
             return "~00:00:00"
+
         total_seconds = int(remaining_chars / self.chars_per_sec)
         hours, rem = divmod(total_seconds, 3600)
         minutes, seconds = divmod(rem, 60)
+
         return f"~{hours:02d}:{minutes:02d}:{seconds:02d}"
 
 
@@ -129,8 +137,10 @@ class TTSController:
     def connect(self) -> bool:
         if not self.available:
             return False
+
         if self.client is not None:
             return True
+
         try:
             self.client = speechd.SSIPClient("readfb2")
             return True
@@ -144,6 +154,7 @@ class TTSController:
             return False
 
         clean_text = text.strip()
+
         if not clean_text:
             threading.Thread(target=self.on_paragraph_finished, daemon=True).start()
             return True
@@ -164,6 +175,7 @@ class TTSController:
                     with self._lock:
                         if current_gen != self._generation or not self.is_speaking:
                             return
+
                     threading.Thread(target=self.on_paragraph_finished, daemon=True).start()
 
             try:
@@ -177,12 +189,12 @@ class TTSController:
                 self.is_speaking = False
                 return False
 
-
     def stop(self) -> None:
         """Мгновенно останавливает синтез и чистит очередь демона."""
         with self._lock:
             self._generation += 1
             self.is_speaking = False
+
             if self.client is not None:
                 try:
                     self.client.cancel()
@@ -191,40 +203,46 @@ class TTSController:
 
     def close(self) -> None:
         self.stop()
+
         if self.client is not None:
             try:
                 self.client.close()
             except Exception:
                 pass
+
             self.client = None
 
 
-
 if __name__ == "__main__":
-    # Быстрый тест соединения с speech-dispatcher и зачитывания 2 абзацев
+    # Быстрый тест соединения с speech-dispatcher и зачитывания 2 абзацев.
     done_event = threading.Event()
+
     phrases = [
         "Проверка связи со спич диспатчером. Первый абзац.",
         "Второй абзац пошёл с естественной паузой после первого.",
     ]
-    idx = 0
+
+    state = {"idx": 0}
 
     def next_phrase():
-        global idx
-        idx += 1
-        if idx < len(phrases):
-            tts.speak_paragraph(phrases[idx])
+        state["idx"] += 1
+
+        if state["idx"] < len(phrases):
+            tts.speak_paragraph(phrases[state["idx"]])
         else:
             tts.stop()
             done_event.set()
 
     tts = TTSController(on_paragraph_finished=next_phrase)
+
     if not tts.connect():
-        print("Ошибка: не удалось подключиться к speech-dispatcher (проверьте python3-speechd и сервис speech-dispatcher).")
+        print(
+            "Ошибка: не удалось подключиться к speech-dispatcher "
+            "(проверьте python3-speechd и сервис speech-dispatcher)."
+        )
     else:
         print("Озвучиваю 2 тестовых абзаца...")
         tts.speak_paragraph(phrases[0])
         done_event.wait(timeout=20)
         tts.close()
         print("Готово.")
-
